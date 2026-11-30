@@ -4,21 +4,21 @@ import 'package:latlong2/latlong.dart';
 
 import 'models.dart';
 
-/// Change this to wherever maps  start.
-const LatLng kStartCenter = LatLng(43.038902, -87.906471);
+/// Change this to wherever you want new maps to start.
+const LatLng kStartCenter = LatLng(40.7128, -74.0060);
 const double kStartZoom = 12;
 
-///  Mapbox public token (starts with "pk."). Pass it at run time:
-///   flutter run --dart-define=MAPBOX_TOKEN=pk.token_here
+/// Your Mapbox public token (starts with "pk."). Pass it at run time:
+///   flutter run --dart-define=MAPBOX_TOKEN=pk.your_token_here
 /// With no token, the app falls back to OpenStreetMap tiles.
-const String _mapboxToken = String.fromEnvironment('MAPBOX_TOKEN');
+const String mapboxToken = String.fromEnvironment('MAPBOX_TOKEN');
 
 /// Any classic Mapbox style works, e.g. streets-v12, light-v11, dark-v11.
 const String _mapboxStyle = 'streets-v12';
 
-final bool useMapbox = _mapboxToken.isNotEmpty;
+final bool useMapbox = mapboxToken.isNotEmpty;
 final String _tileUrl = useMapbox
-    ? 'https://api.mapbox.com/styles/v1/mapbox/$_mapboxStyle/tiles/256/{z}/{x}/{y}@2x?access_token=$_mapboxToken'
+    ? 'https://api.mapbox.com/styles/v1/mapbox/$_mapboxStyle/tiles/256/{z}/{x}/{y}@2x?access_token=$mapboxToken'
     : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 TileLayer buildTileLayer() => TileLayer(

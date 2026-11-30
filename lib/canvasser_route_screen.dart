@@ -6,6 +6,7 @@ import 'map_widgets.dart';
 import 'models.dart';
 import 'stops_sheet.dart';
 import 'survey_form.dart';
+import 'walking_widgets.dart';
 import 'widgets.dart';
 
 /// A canvasser works through an assigned route: tap a stop, then fill out
@@ -46,6 +47,14 @@ class _CanvasserRouteScreenState extends State<CanvasserRouteScreen> {
               Text(
                 'Stop ${index + 1}',
                 style: Theme.of(sheetContext).textTheme.headlineSmall,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: AddressText(
+                  point: route.stops[index],
+                  maxLines: 2,
+                  style: Theme.of(sheetContext).textTheme.bodyLarge,
+                ),
               ),
               if (existing != null)
                 Padding(
@@ -177,8 +186,10 @@ class _CanvasserRouteScreenState extends State<CanvasserRouteScreen> {
                     options: routeMapOptions(route.stops),
                     children: [
                       buildTileLayer(),
-                      if (route.stops.length > 1)
-                        routeLine(route.stops, scheme.primary),
+                      WalkingRouteLayer(
+                        stops: route.stops,
+                        color: scheme.primary,
+                      ),
                       MarkerLayer(
                         markers: [
                           for (var i = 0; i < route.stops.length; i++)
@@ -200,6 +211,7 @@ class _CanvasserRouteScreenState extends State<CanvasserRouteScreen> {
                     ],
                   ),
                   const MapCredit(),
+                  WalkingSummaryChip(stops: route.stops),
                   StopsSheet(
                     route: route,
                     results: results,

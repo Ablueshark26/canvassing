@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'map_widgets.dart';
 import 'models.dart';
+import 'walking_widgets.dart';
 
 /// Draggable bottom sheet showing progress and every stop on a route.
 /// Used by both the organizer's route detail and the canvasser's route screen.
@@ -92,7 +93,14 @@ class StopsSheet extends StatelessWidget {
                   size: 34,
                 ),
                 title: Text('Stop ${i + 1}'),
-                subtitle: Text(_subtitle(results[i])),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AddressText(point: route.stops[i]),
+                    Text(_subtitle(results[i])),
+                  ],
+                ),
+                isThreeLine: true,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => onStopTap(i),
               ),

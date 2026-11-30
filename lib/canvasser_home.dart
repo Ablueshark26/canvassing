@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'canvasser_route_screen.dart';
 import 'firestore_service.dart';
 import 'models.dart';
+import 'walking_widgets.dart';
 import 'widgets.dart';
 
 class CanvasserHome extends StatefulWidget {
@@ -57,7 +58,8 @@ class _CanvasserHomeState extends State<CanvasserHome> {
                 child: ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.directions_walk)),
                   title: Text(r.name),
-                  subtitle: Text('${r.stops.length} stops'),
+                  subtitle: RouteCardSubtitle(route: r),
+                  isThreeLine: true,
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
                     context,
