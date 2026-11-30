@@ -139,6 +139,52 @@ class MapboxService {
     });
   }
 
+  /// Address search as the user types. Results near [near] rank first.
+  /// Returns an empty list on any failure. Not cached, because every
+  /// keystroke is a different query.
+  static Future<List<AddressSuggestion>> searchAddresses(
+    String query, {
+    LatLng? near,
+  }) async {
+    final q = query.trim();
+    if (!useMapbox || q.length < 3) return const [];
+
+    try {
+      final uri = Uri(
+        scheme: 'https',
+        host: 'api.mapbox.com',
+        pathSegments: ['geocoding', 'v5', 'mapbox.places', '$q.json'],
+        queryParameters: {
+          'autocomplete': 'true',
+          'limit': '5',
+          'types': 'address,poi',
+          if (near != null) 'proximity': '${near.longitude},${near.latitude}',
+          'access_token': mapboxToken,
+        },
+      );
+
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return const [];
+
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final features = body['features'] as List<dynamic>? ?? const [];
+      return [
+        for (final f in features)
+          if ((f as Map<String, dynamic>)['center'] is List &&
+              f['place_name'] is String)
+            AddressSuggestion(
+              label: f['place_name'] as String,
+              point: LatLng(
+                ((f['center'] as List)[1] as num).toDouble(),
+                ((f['center'] as List)[0] as num).toDouble(),
+              ),
+            ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   static Future<String?> _reverseGeocode(
     LatLng point, {
     bool anyType = false,
@@ -168,6 +214,15 @@ class MapboxService {
     final number = f['address'] as String?;
     return (number != null && number.isNotEmpty) ? '$number $street' : street;
   }
+}
+
+/// One result from an address search.
+class AddressSuggestion {
+  /// Full readable address, like "123 Main St, Springfield, Illinois 62701".
+  final String label;
+  final LatLng point;
+
+  const AddressSuggestion({required this.label, required this.point});
 }
 
 /// "1.2 mi" or "350 ft".

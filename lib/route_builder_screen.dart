@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'firestore_service.dart';
 import 'map_widgets.dart';
+import 'mapbox_service.dart';
 import 'models.dart';
+import 'walking_widgets.dart';
 import 'widgets.dart';
 
 /// Organizers tap the map to add numbered stops, then name, assign and save.
@@ -18,14 +22,61 @@ class RouteBuilderScreen extends StatefulWidget {
 class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _searchController = TextEditingController();
+  final _mapController = MapController();
   final List<LatLng> _stops = [];
   AppUser? _assignee;
   bool _saving = false;
 
+  Timer? _debounce;
+  int _searchId = 0; // ignores answers to out-of-date searches
+  bool _searching = false;
+  List<AddressSuggestion> _suggestions = const [];
+
   @override
   void dispose() {
+    _debounce?.cancel();
     _nameController.dispose();
+    _searchController.dispose();
+    _mapController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String text) {
+    _debounce?.cancel();
+    final id = ++_searchId;
+    if (text.trim().length < 3) {
+      setState(() {
+        _suggestions = const [];
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      final near = _stops.isNotEmpty
+          ? _stops.last
+          : _mapController.camera.center;
+      final results = await MapboxService.searchAddresses(text, near: near);
+      if (!mounted || id != _searchId) return;
+      setState(() {
+        _suggestions = results;
+        _searching = false;
+      });
+    });
+  }
+
+  void _addSuggestion(AddressSuggestion s) {
+    FocusScope.of(context).unfocus();
+    _searchId++; // drop any search still in flight
+    _debounce?.cancel();
+    setState(() {
+      _stops.add(s.point);
+      _suggestions = const [];
+      _searching = false;
+      _searchController.clear();
+    });
+    _mapController.move(s.point, 17);
   }
 
   void _move(int index, int delta) {
@@ -72,6 +123,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       body: Stack(
         children: [
           FlutterMap(
+            mapController: _mapController,
             options: MapOptions(
               initialCenter: kStartCenter,
               initialZoom: kStartZoom,
@@ -131,6 +183,51 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
+                    if (useMapbox) ...[
+                      TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onChanged: _onSearchChanged,
+                        decoration: InputDecoration(
+                          labelText: 'Search an address to add a stop',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searching
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : _searchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear',
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        _onSearchChanged('');
+                                      },
+                                    ),
+                        ),
+                      ),
+                      for (final s in _suggestions)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.add_location_alt_outlined),
+                          title: Text(
+                            s.label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _addSuggestion(s),
+                        ),
+                      const SizedBox(height: 12),
+                    ],
                     TextFormField(
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
@@ -158,9 +255,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                           size: 32,
                         ),
                         title: Text('Stop ${i + 1}'),
-                        subtitle: Text(
-                          '${_stops[i].latitude.toStringAsFixed(5)}, '
-                          '${_stops[i].longitude.toStringAsFixed(5)}',
+                        subtitle: AddressText(
+                          key: ValueKey('${_stops[i].latitude},${_stops[i].longitude}'),
+                          point: _stops[i],
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
